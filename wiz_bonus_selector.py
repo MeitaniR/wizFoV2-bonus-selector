@@ -9,7 +9,7 @@ Copyright (c) 2025
 License: MIT
 """
 
-__version__ = "1.0.0"
+__version__ = "1.0.2"
 
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -684,8 +684,12 @@ class AutoSelector:
             self.log(f"--- #{self.rolls} ---")
 
             # 1. Enter (名前決定)
+            # 2周目以降は「決定」選択 + 確定 で Enter 2回必要
             self._key("return")
             time.sleep(c.delay_transition)
+            if self.rolls >= 2:
+                self._key("return")
+                time.sleep(c.delay_transition)
             if not self.running:
                 break
 
@@ -779,59 +783,73 @@ class AutoSelector:
         c = self.config
 
         # 1番の職業を選択
+        self.log("  [6] 1番職業を選択")
         self._key("1")
         time.sleep(c.delay_transition)
         if not self.running:
             return
 
         # ポイント均等配分
+        self.log("  [7] ポイント均等配分")
         self._distribute_points(bonus if bonus > 0 else 30)
         if not self.running:
             return
 
-        # 0 → 決定
-        time.sleep(0.2)
-        self._key("0")
-        time.sleep(c.delay_transition)
+        # Enter → 決定
+        # 全ポイント配分後、カーソルが自動で「決定」に移動するので
+        # Enterで確定する
+        self.log("  [8] Enter → 決定")
+        time.sleep(2.0)
+        self._key("return")
+        time.sleep(1.0)
+
+        # 確認画面への遷移を十分に待つ
+        time.sleep(1.0)
         if not self.running:
             return
 
         # N → 使わない
-        self._key("n")
-        time.sleep(c.delay_transition)
+        # 確認画面が表示されるまで待ってから送信
+        self.log("  [9] N → 使わない")
+        for attempt in range(3):
+            if not self.running:
+                return
+            self._key("n")
+            time.sleep(0.5)
+
+        # 訓練場メニューへの遷移を十分に待つ
+        time.sleep(1.0)
         if not self.running:
             return
 
         # M → キャラ作成
+        self.log("  [10] M → キャラ作成")
         self._key("m")
         time.sleep(c.delay_transition)
 
     def _distribute_points(self, bonus_pts: int) -> None:
-        """ポイントを均等配分する (各能力値上限 18 を考慮)。"""
-        base = BASE_STATS[self.config.race][self.config.gender]
+        """ポイントを全て配分する。
+
+        ゲーム側が各能力値の上限で自動的に止めるため、
+        各ステータスに対して十分な回数の右キーを押す方式を取る。
+        上限到達後の右キーはゲーム側で無視されるので安全。
+        """
         delay = self.config.delay_distribute
 
-        room = [STAT_CAP - base[i] for i in range(self._STAT_COUNT)]
-        allocated = [0] * self._STAT_COUNT
-        remaining = bonus_pts
+        # 余裕を持って多めに配分 (実際のボーナス + 余白)
+        total_presses = bonus_pts + 6  # 少し多めに
 
-        # ラウンドロビンで配分
-        while remaining > 0:
-            distributed = False
-            for i in range(self._STAT_COUNT):
-                if remaining <= 0:
-                    break
-                if allocated[i] < room[i]:
-                    allocated[i] += 1
-                    remaining -= 1
-                    distributed = True
-            if not distributed:
-                break
+        # 各ステータスに押す回数 (均等 + 端数は先頭から)
+        per_stat = total_presses // self._STAT_COUNT
+        extra = total_presses % self._STAT_COUNT
+        allocated = [per_stat + (1 if i < extra else 0)
+                     for i in range(self._STAT_COUNT)]
 
-        # キー操作: 上キーで先頭 → 各ステータスに右キー → 下キーで次
+        # キー操作: 上キーで先頭へ移動
         for _ in range(self._STAT_COUNT + 1):
             self._key("up", delay)
 
+        # 各ステータスに右キーを押して配分
         for i in range(self._STAT_COUNT):
             for _ in range(allocated[i]):
                 if not self.running:
@@ -841,7 +859,7 @@ class AutoSelector:
                 self._key("down", delay)
 
         self.log(f"  配分: {'+'.join(map(str, allocated))} "
-                 f"= {sum(allocated)}")
+                 f"= {sum(allocated)} (ボーナス={bonus_pts})")
 
 
 # ===========================================================================
