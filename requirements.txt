@@ -1,0 +1,6 @@
+pyautogui>=0.9.54
+Pillow>=9.0.0
+pytesseract>=0.3.10
+opencv-python>=4.6.0
+keyboard>=0.13.5
+pywin32>=305

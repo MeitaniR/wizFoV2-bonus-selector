@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Tool generated files
+wiz_bonus_config.json
+ocr_debug_captures/
+ocr_debug_output/
+
+# OS
+Thumbs.db
+.DS_Store
